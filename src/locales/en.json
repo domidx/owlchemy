@@ -1,0 +1,18 @@
+{
+  "title": "Owlchemy",
+  "subtitle": "Test build",
+  "allow": "1. Allow notifications",
+  "one": "2. Notify me in 1 minute",
+  "three": "3. Three surprise times in the next 30 minutes",
+  "log": "Log",
+  "clear": "Clear log",
+  "notifTitle": "Check-in",
+  "notifBody": "Tap to open Owlchemy.",
+  "allowed": "Notifications allowed",
+  "denied": "Notifications are not allowed. Turn them on in Android settings.",
+  "scheduledOne": "Scheduled one notification, about 1 minute from now",
+  "scheduledThree": "Scheduled three surprise notifications",
+  "tapped": "Opened from a notification",
+  "failed": "Something went wrong",
+  "version": "Build"
+}

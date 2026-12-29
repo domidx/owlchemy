@@ -6,4 +6,4 @@ rm -f android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
 # keep app data out of Android cloud backup
 sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' android/app/src/main/AndroidManifest.xml
 grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
-sed -i "s/versionCode 1$/versionCode ${BUILD_NUMBER:-1}/; s/versionName \"1.0\"/versionName \"0.2.${BUILD_NUMBER:-1}\"/" android/app/build.gradle
+sed -i "s/versionCode 1$/versionCode ${BUILD_NUMBER:-1}/; s/versionName \"1.0\"/versionName \"0.3.${BUILD_NUMBER:-1}\"/" android/app/build.gradle

@@ -16,10 +16,16 @@ function initial(text) {
     entries: []
   };
 }
+// adds fields introduced after the data was first saved
+function upgrade(data, text) {
+  data.settings ??= { start: '07:00', end: '22:00', dayEnd: true, messages: [...text.defaults.messages] };
+  data.plan ??= {};
+  return data;
+}
 export async function load(text) {
   const { value } = await Preferences.get({ key: KEY });
-  if (value) return JSON.parse(value);
-  const data = initial(text);
+  if (value) return upgrade(JSON.parse(value), text);
+  const data = upgrade(initial(text), text);
   await save(data);
   return data;
 }

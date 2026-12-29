@@ -1,25 +1,129 @@
 {
-  "title": "Owlchemy", "settings": "Settings", "back": "Back", "history": "History", "edit": "Edit habit",
-  "rightNow": "Right now", "active": "Active", "paused": "Paused", "everyDay": "every day", "someDays": "selected days",
-  "name": "Name", "days": "Reminder days", "dayLetters": ["M","T","W","T","F","S","S"],
-  "dayNames": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
-  "perDay": "Per day (1 to 10)", "gap": "Min gap (min)", "later": "Reminders start in the next version.",
-  "question": "QUESTION · YES / NO", "followups": "Follow-ups", "followupName": "Follow-up name",
-  "newOption": "New option", "add": "Add", "remove": "Remove", "addFollowup": "+ Follow-up", "addQuestion": "+ Question",
-  "save": "Save", "needName": "Please give the habit a name and each question and follow-up a text.",
-  "sinceLast": "Since your last check-in", "editing": "Editing the check-in from", "yes": "Yes", "no": "No",
-  "note": "Note (optional)", "saved": "Saved", "deleteEntry": "Delete this entry", "confirmDelete": "Delete this entry?",
-  "time": "Time", "answers": "Answers", "noEntries": "No check-ins yet.", "tapTime": "Tap a time to see or edit the entry.",
-  "theme": "Theme", "themeSystem": "System", "themeLight": "Light", "themeDark": "Dark", "version": "Version 0.2",
+  "title": "Owlchemy",
+  "settings": "Settings",
+  "back": "Back",
+  "history": "History",
+  "edit": "Edit habit",
+  "rightNow": "Right now",
+  "active": "Active",
+  "paused": "Paused",
+  "everyDay": "every day",
+  "someDays": "selected days",
+  "name": "Name",
+  "days": "Reminder days",
+  "dayLetters": [
+    "M",
+    "T",
+    "W",
+    "T",
+    "F",
+    "S",
+    "S"
+  ],
+  "dayNames": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+  ],
+  "perDay": "Per day (1 to 10)",
+  "gap": "Min gap (min)",
+  "question": "QUESTION · YES / NO",
+  "followups": "Follow-ups",
+  "followupName": "Follow-up name",
+  "newOption": "New option",
+  "add": "Add",
+  "remove": "Remove",
+  "addFollowup": "+ Follow-up",
+  "addQuestion": "+ Question",
+  "save": "Save",
+  "needName": "Please give the habit a name and each question and follow-up a text.",
+  "sinceLast": "Since your last check-in",
+  "editing": "Editing the check-in from",
+  "yes": "Yes",
+  "no": "No",
+  "note": "Note (optional)",
+  "saved": "Saved",
+  "deleteEntry": "Delete this entry",
+  "confirmDelete": "Delete this entry?",
+  "time": "Time",
+  "answers": "Answers",
+  "noEntries": "No check-ins yet.",
+  "tapTime": "Tap a time to see or edit the entry.",
+  "theme": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "version": "Version 0.3",
   "failed": "Something went wrong",
   "defaults": {
     "habit": "Sweets",
     "question": "Any sweets since the last check-in?",
     "followups": [
-      ["Did it feel out of control?", ["Yes","No","Not sure"]],
-      ["Mood", ["Calm","Happy","Stressed","Bored","Sad","Tired"]],
-      ["What was going on", ["Boredom","Hunger","Offered","In sight","Other"]],
-      ["Meals", ["Breakfast","Lunch","Dinner","Snack","Fruit"]]
+      [
+        "Did it feel out of control?",
+        [
+          "Yes",
+          "No",
+          "Not sure"
+        ]
+      ],
+      [
+        "Mood",
+        [
+          "Calm",
+          "Happy",
+          "Stressed",
+          "Bored",
+          "Sad",
+          "Tired"
+        ]
+      ],
+      [
+        "What was going on",
+        [
+          "Boredom",
+          "Hunger",
+          "Offered",
+          "In sight",
+          "Other"
+        ]
+      ],
+      [
+        "Meals",
+        [
+          "Breakfast",
+          "Lunch",
+          "Dinner",
+          "Snack",
+          "Fruit"
+        ]
+      ]
+    ],
+    "messages": [
+      "You can do it.",
+      "Stay curious.",
+      "One check-in at a time.",
+      "Notice, don't judge."
     ]
-  }
+  },
+  "lastAt": "Last one",
+  "delete": "Delete",
+  "day": "Day",
+  "dayOverview": "Day overview",
+  "wholeDay": "Looking at the whole day",
+  "today": "Entries that day",
+  "yourDay": "Your day",
+  "start": "Start (morning message)",
+  "end": "End (day overview)",
+  "dayEnd": "End-of-day notification",
+  "messages": "Morning messages",
+  "newMessage": "New message",
+  "notifTitle": "Check-in",
+  "notifBody": "Tap to answer.",
+  "notifDay": "Your day overview",
+  "noPermission": "Notifications are off, so reminders cannot arrive. Turn them on in Android settings."
 }

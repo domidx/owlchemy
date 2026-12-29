@@ -1,30 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Owlchemy</title>
-<style>
-:root{--bg:#EDF3EE;--card:#fff;--text:#14261E;--btn:#1F5C45}
-@media (prefers-color-scheme:dark){:root{--bg:#0F1A15;--card:#18271F;--text:#E6F0E9;--btn:#2E7A5C}}
-body{margin:0;background:var(--bg);color:var(--text);font-family:sans-serif;padding:calc(20px + env(safe-area-inset-top)) 16px 20px}
-header{display:flex;align-items:center;gap:12px;margin-bottom:16px}
-h1{margin:0;font-size:26px}
-button{display:block;width:100%;min-height:44px;margin-bottom:8px;border:0;border-radius:12px;background:var(--btn);color:#fff;font-size:15px;font-weight:600}
-ul{list-style:none;padding:12px;background:var(--card);border-radius:12px;font-size:13px;line-height:1.8}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-<picture><source srcset="owl-dark.png" media="(prefers-color-scheme: dark)"><img src="owl-light.png" alt="Owl logo" width="56" height="56"></picture>
-<div><h1 data-t="title"></h1><span data-t="subtitle"></span></div>
-</header>
-<button id="allow" data-t="allow"></button>
-<button id="one" data-t="one"></button>
-<button id="three" data-t="three"></button>
-<h2 data-t="log"></h2>
-<ul id="log"></ul>
-<button id="clear" data-t="clear"></button>
+<main id="app"></main>
 <script src="app.js"></script>
 </body>
 </html>

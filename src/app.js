@@ -1,59 +1,240 @@
+import { SystemBars } from '@capacitor/core';
+import { App } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { Preferences } from '@capacitor/preferences';
 import text from './locales/en.json';
+import { load, save, newId } from './store.js';
 
-const $ = (id) => document.getElementById(id);
-document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = text[el.dataset.t]; });
+let data;
+const root = document.getElementById('app');
+const dark = window.matchMedia('(prefers-color-scheme: dark)');
 
-async function readLog() {
-  const { value } = await Preferences.get({ key: 'log' });
-  return value ? JSON.parse(value) : [];
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) el[k] = v;
+    else if (k === 'class') el.className = v;
+    else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...children.flat().filter((c) => c != null && c !== false));
+  return el;
 }
-async function render() {
-  const items = await readLog();
-  $('log').replaceChildren(...items.map((line) => {
-    const li = document.createElement('li');
-    li.textContent = line;
-    return li;
-  }));
+const ICONS = {
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+  edit: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M10.3 2h3.4l.5 2.700 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.3.5v3.4l-2.3.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.7h-3.4l-.5-2.7-1.7-.7-2.3 1.6-2.4-2.4 1.6-2.3-.7-1.7-2.3-.5v-3.4l2.3-.5.7-1.7-1.6-2.3 2.4-2.4 2.3 1.6 1.7-.7z"/>'
+};
+function icon(name, label, href) {
+  const a = h('a', { class: 'icon', href, 'aria-label': label });
+  a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+  return a;
 }
-let queue = Promise.resolve();
-function log(message) {
-  queue = queue.then(async () => {
-    const items = await readLog();
-    items.unshift(`${new Date().toLocaleString()}: ${message}`);
-    await Preferences.set({ key: 'log', value: JSON.stringify(items.slice(0, 50)) });
-    await render();
+const top = (title) => h('header', {}, icon('back', text.back, '#/'), h('h1', {}, title));
+const chip = (label, on, toggle) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick: (e) => {
+  const now = toggle();
+  e.currentTarget.setAttribute('aria-pressed', String(now));
+} }, label);
+const go = (hash) => { location.hash = hash; };
+const habitById = (id) => data.habits.find((x) => x.id === id);
+
+function applyTheme() {
+  const mode = data.theme === 'system' ? (dark.matches ? 'dark' : 'light') : data.theme;
+  document.documentElement.dataset.theme = mode;
+  SystemBars.setStyle({ style: mode === 'dark' ? 'DARK' : 'LIGHT' }).catch(() => {});
+}
+
+function home() {
+  return [
+    h('header', {},
+      h('img', { src: `owl-${document.documentElement.dataset.theme}.png`, alt: '', width: 48, height: 48, id: 'owl' }),
+      h('h1', {}, text.title), icon('settings', text.settings, '#/settings')),
+    data.habits.map((habit) => h('section', { class: 'card' },
+      h('div', { class: 'row' },
+        h('div', { class: 'grow' }, h('h2', {}, habit.name),
+          h('small', {}, habit.active ? `${text.active} · ${habit.days.every(Boolean) ? text.everyDay : text.someDays}` : text.paused)),
+        icon('history', text.history, `#/history/${habit.id}`),
+        icon('edit', text.edit, `#/setup/${habit.id}`)),
+      habit.active && h('a', { class: 'primary', href: `#/checkin/${habit.id}` }, text.rightNow)))
+  ];
+}
+
+function setup(habitId) {
+  const draft = structuredClone(habitById(habitId));
+  const box = h('div', { class: 'stack' });
+  const error = h('p', { class: 'error', role: 'alert' });
+  const field = (label, value, set, props = {}) => h('label', {}, label,
+    h('input', { value, ...props, oninput: (e) => set(e.target.value) }));
+
+  function followup(q, f) {
+    const input = h('input', { placeholder: text.newOption, 'aria-label': text.newOption });
+    const addOption = () => {
+      const value = input.value.trim();
+      if (value && !f.options.includes(value)) { f.options.push(value); draw(); }
+    };
+    return h('section', { class: 'card' },
+      h('div', { class: 'row' },
+        h('input', { class: 'grow strong', value: f.name, 'aria-label': text.followupName, oninput: (e) => { f.name = e.target.value; } }),
+        h('button', { type: 'button', class: 'x', 'aria-label': text.remove, onclick: () => { q.followups.splice(q.followups.indexOf(f), 1); draw(); } }, '×')),
+      h('div', { class: 'chips' }, f.options.map((option) => h('button', { type: 'button', class: 'chip', 'aria-label': `${text.remove} ${option}`,
+        onclick: () => { f.options.splice(f.options.indexOf(option), 1); draw(); } }, `${option} ×`))),
+      h('div', { class: 'row' }, input, h('button', { type: 'button', class: 'small', onclick: addOption }, text.add)));
+  }
+  function draw() {
+    box.replaceChildren(...draft.questions.flatMap((q) => [
+      h('section', { class: 'question' },
+        h('div', { class: 'row' }, h('span', { class: 'grow' }, text.question),
+          draft.questions.length > 1 && h('button', { type: 'button', class: 'x', 'aria-label': text.remove,
+            onclick: () => { draft.questions.splice(draft.questions.indexOf(q), 1); draw(); } }, '×')),
+        h('textarea', { rows: 2, 'aria-label': text.question, oninput: (e) => { q.text = e.target.value; } }, q.text)),
+      h('h3', {}, text.followups),
+      ...q.followups.map((f) => followup(q, f)),
+      h('button', { type: 'button', class: 'small', onclick: () => { q.followups.push({ id: newId(), name: '', options: [] }); draw(); } }, text.addFollowup)
+    ]));
+  }
+  draw();
+
+  const clamp = (v, min, max, fallback) => Math.min(max, Math.max(min, Math.round(Number(v)) || fallback));
+  const submit = async () => {
+    const texts = [draft.name, ...draft.questions.flatMap((q) => [q.text, ...q.followups.map((f) => f.name)])];
+    if (texts.some((t) => !t.trim())) { error.textContent = text.needName; return; }
+    draft.perDay = clamp(draft.perDay, 1, 10, 4);
+    draft.gap = clamp(draft.gap, 0, 720, 90);
+    data.habits[data.habits.findIndex((x) => x.id === habitId)] = draft;
+    await save(data);
+    go('#/');
+  };
+  return [
+    top(text.edit),
+    h('section', { class: 'card' },
+      field(text.name, draft.name, (v) => { draft.name = v; }),
+      h('span', {}, text.days),
+      h('div', { class: 'days' }, draft.days.map((on, i) => {
+        const b = chip(text.dayLetters[i], on, () => (draft.days[i] = !draft.days[i]));
+        b.setAttribute('aria-label', text.dayNames[i]);
+        return b;
+      })),
+      h('div', { class: 'row' },
+        field(text.perDay, draft.perDay, (v) => { draft.perDay = v; }, { type: 'number', min: 1, max: 10 }),
+        field(text.gap, draft.gap, (v) => { draft.gap = v; }, { type: 'number', min: 0 })),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: draft.active, onchange: (e) => { draft.active = e.target.checked; } }), text.active),
+      h('small', {}, text.later)),
+    box,
+    h('button', { type: 'button', class: 'small', onclick: () => { draft.questions.push({ id: newId(), text: '', followups: [] }); draw(); } }, text.addQuestion),
+    error,
+    h('button', { type: 'button', class: 'primary', onclick: submit }, text.save)
+  ];
+}
+
+const when = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+// An entry keeps its own copy of the texts, so editing a habit never changes past answers.
+function checkin(habitId, entryId) {
+  const habit = habitById(habitId);
+  const old = data.entries.find((e) => e.id === entryId);
+  const draft = old ? structuredClone(old) : {
+    id: newId(), habitId, note: '',
+    answers: habit.questions.map((q) => ({ qid: q.id, q: q.text, a: null, f: q.followups.map((f) => ({ fid: f.id, name: f.name, picked: [] })) }))
+  };
+  const cards = draft.answers.flatMap((answer) => {
+    const current = habit.questions.find((q) => q.id === answer.qid);
+    const yesNo = [['Yes', text.yes], ['No', text.no]].map(([value, label]) => h('button', {
+      type: 'button', class: 'chip wide', 'aria-pressed': String(answer.a === value),
+      onclick: (e) => {
+        answer.a = answer.a === value ? null : value;
+        for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', 'false');
+        e.currentTarget.setAttribute('aria-pressed', String(answer.a === value));
+      } }, label));
+    return [
+      h('section', { class: 'card' }, h('h2', {}, answer.q), h('div', { class: 'row' }, yesNo)),
+      ...answer.f.map((f) => {
+        const options = current?.followups.find((x) => x.id === f.fid)?.options ?? [];
+        return h('section', { class: 'card' }, h('h3', {}, f.name),
+          h('div', { class: 'chips' }, [...new Set([...options, ...f.picked])].map((o) => chip(o, f.picked.includes(o), () => {
+            const i = f.picked.indexOf(o);
+            if (i < 0) f.picked.push(o); else f.picked.splice(i, 1);
+            return i < 0;
+          }))));
+      })
+    ];
   });
-  return queue;
+  const submit = async (e) => {
+    e.currentTarget.disabled = true;
+    if (old) data.entries[data.entries.indexOf(old)] = draft;
+    else data.entries.push({ ...draft, time: new Date().toISOString() });
+    await save(data);
+    go(`#/history/${habitId}`);
+  };
+  const remove = async () => {
+    if (!window.confirm(text.confirmDelete)) return;
+    data.entries.splice(data.entries.indexOf(old), 1);
+    await save(data);
+    go(`#/history/${habitId}`);
+  };
+  return [
+    top(habit.name),
+    h('small', {}, old ? `${text.editing} ${when(old.time)}` : text.sinceLast),
+    cards,
+    h('section', { class: 'card' }, h('label', {}, text.note,
+      h('textarea', { rows: 3, oninput: (e) => { draft.note = e.target.value; } }, draft.note))),
+    h('button', { type: 'button', class: 'primary', onclick: submit }, text.save),
+    old && h('button', { type: 'button', class: 'small', onclick: remove }, text.deleteEntry)
+  ];
 }
-async function allow() {
-  const result = await LocalNotifications.requestPermissions();
-  const ok = result.display === 'granted';
-  await log(ok ? text.allowed : text.denied);
-  return ok;
-}
-async function schedule(minutes, message) {
-  if (!(await allow())) return;
-  const base = Math.floor(Date.now() / 1000) % 1000000;
-  await LocalNotifications.schedule({
-    notifications: minutes.map((m, i) => ({
-      id: base * 10 + i,
-      title: text.notifTitle,
-      body: text.notifBody,
-      smallIcon: 'ic_stat_owl',
-      isExactNotification: false,
-      schedule: { at: new Date(Date.now() + m * 60000), allowWhileIdle: true }
-    }))
-  });
-  await log(message);
-}
-const run = (action) => () => action().catch((e) => log(`${text.failed}: ${e.message}`));
-$('allow').onclick = run(allow);
-$('one').onclick = run(() => schedule([1], text.scheduledOne));
-// one random time in each 10-minute slot, so they never bunch up
-$('three').onclick = run(() => schedule([0, 1, 2].map((i) => i * 10 + 1 + Math.random() * 8), text.scheduledThree));
-$('clear').onclick = run(async () => { await Preferences.remove({ key: 'log' }); await render(); });
 
-LocalNotifications.addListener('localNotificationActionPerformed', () => log(text.tapped)).catch(() => {});
-render();
+function history(habitId) {
+  const habit = habitById(habitId);
+  const entries = data.entries.filter((e) => e.habitId === habitId).sort((a, b) => b.time.localeCompare(a.time));
+  const rows = [];
+  let day = '';
+  for (const e of entries) {
+    const date = new Date(e.time);
+    const label = date.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+    if (label !== day) { day = label; rows.push(h('tr', { class: 'day' }, h('th', { colspan: 3 }, label))); }
+    const picked = e.answers.flatMap((a) => a.f.flatMap((f) => (f.picked.length ? [`${f.picked.every((o) => ['Yes', 'No', 'Not sure'].includes(o)) ? `${f.name} ` : ''}${f.picked.join(', ')}`] : [])));
+    rows.push(h('tr', {},
+      h('td', {}, h('a', { href: `#/checkin/${habitId}/${e.id}` }, date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))),
+      h('td', { class: 'strong' }, e.answers.map((a) => (a.a === 'Yes' ? text.yes : a.a === 'No' ? text.no : '–')).join(' / ')),
+      h('td', {}, picked.join(' · '), e.note && h('em', {}, e.note))));
+  }
+  return [
+    top(`${habit.name} · ${text.history}`),
+    entries.length
+      ? [h('table', {}, h('tr', {}, h('th', {}, text.time), h('th', {}, habit.name), h('th', {}, text.answers)), rows), h('small', {}, text.tapTime)]
+      : h('p', {}, text.noEntries)
+  ];
+}
+
+function settings() {
+  const options = [['system', text.themeSystem], ['light', text.themeLight], ['dark', text.themeDark]];
+  return [
+    top(text.settings),
+    h('section', { class: 'card' }, h('h2', {}, text.theme),
+      h('div', { class: 'chips' }, options.map(([value, label]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(data.theme === value),
+        onclick: async () => { data.theme = value; applyTheme(); render(); await save(data); } }, label)))),
+    h('small', {}, text.version)
+  ];
+}
+
+function render() {
+  const [page = '', habitId, entryId] = location.hash.slice(2).split('/');
+  const screens = { setup, checkin, history };
+  const screen = page === 'settings' ? settings : screens[page] && habitById(habitId) ? () => screens[page](habitId, entryId) : home;
+  root.replaceChildren(...screen().flat(2).filter(Boolean));
+  window.scrollTo(0, 0);
+}
+
+async function start() {
+  data = await load(text);
+  applyTheme();
+  dark.addEventListener('change', () => { applyTheme(); const owl = document.getElementById('owl'); if (owl) owl.src = `owl-${document.documentElement.dataset.theme}.png`; });
+  window.addEventListener('hashchange', render);
+  render();
+  App.addListener('backButton', () => {
+    if (location.hash && location.hash !== '#/') go('#/'); else App.exitApp();
+  }).catch(() => {});
+  // remove test notifications left over from milestone 1
+  LocalNotifications.getPending()
+    .then((p) => (p.notifications.length ? LocalNotifications.cancel({ notifications: p.notifications.map(({ id }) => ({ id })) }) : null))
+    .catch(() => {});
+}
+start().catch((e) => { root.textContent = `${text.failed}: ${e.message}`; });

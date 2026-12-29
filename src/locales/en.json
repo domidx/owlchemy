@@ -1,18 +1,25 @@
 {
-  "title": "Owlchemy",
-  "subtitle": "Test build",
-  "allow": "1. Allow notifications",
-  "one": "2. Notify me in 1 minute",
-  "three": "3. Three surprise times in the next 30 minutes",
-  "log": "Log",
-  "clear": "Clear log",
-  "notifTitle": "Check-in",
-  "notifBody": "Tap to open Owlchemy.",
-  "allowed": "Notifications allowed",
-  "denied": "Notifications are not allowed. Turn them on in Android settings.",
-  "scheduledOne": "Scheduled one notification, about 1 minute from now",
-  "scheduledThree": "Scheduled three surprise notifications",
-  "tapped": "Opened from a notification",
+  "title": "Owlchemy", "settings": "Settings", "back": "Back", "history": "History", "edit": "Edit habit",
+  "rightNow": "Right now", "active": "Active", "paused": "Paused", "everyDay": "every day", "someDays": "selected days",
+  "name": "Name", "days": "Reminder days", "dayLetters": ["M","T","W","T","F","S","S"],
+  "dayNames": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+  "perDay": "Per day (1 to 10)", "gap": "Min gap (min)", "later": "Reminders start in the next version.",
+  "question": "QUESTION · YES / NO", "followups": "Follow-ups", "followupName": "Follow-up name",
+  "newOption": "New option", "add": "Add", "remove": "Remove", "addFollowup": "+ Follow-up", "addQuestion": "+ Question",
+  "save": "Save", "needName": "Please give the habit a name and each question and follow-up a text.",
+  "sinceLast": "Since your last check-in", "editing": "Editing the check-in from", "yes": "Yes", "no": "No",
+  "note": "Note (optional)", "saved": "Saved", "deleteEntry": "Delete this entry", "confirmDelete": "Delete this entry?",
+  "time": "Time", "answers": "Answers", "noEntries": "No check-ins yet.", "tapTime": "Tap a time to see or edit the entry.",
+  "theme": "Theme", "themeSystem": "System", "themeLight": "Light", "themeDark": "Dark", "version": "Version 0.2",
   "failed": "Something went wrong",
-  "version": "Build"
+  "defaults": {
+    "habit": "Sweets",
+    "question": "Any sweets since the last check-in?",
+    "followups": [
+      ["Did it feel out of control?", ["Yes","No","Not sure"]],
+      ["Mood", ["Calm","Happy","Stressed","Bored","Sad","Tired"]],
+      ["What was going on", ["Boredom","Hunger","Offered","In sight","Other"]],
+      ["Meals", ["Breakfast","Lunch","Dinner","Snack","Fruit"]]
+    ]
+  }
 }

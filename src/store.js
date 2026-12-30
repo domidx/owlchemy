@@ -20,6 +20,8 @@ function initial(text) {
 function upgrade(data, text) {
   data.settings ??= { start: '07:00', end: '22:00', dayEnd: true, messages: [...text.defaults.messages] };
   data.plan ??= {};
+  data.settings.logDays ??= 7;
+  data.log ??= [];
   return data;
 }
 export async function load(text) {

@@ -1,13 +1,28 @@
 import { SystemBars } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import Sortable from 'sortablejs';
 import text from './locales/en.json';
 import { load, save, newId } from './store.js';
 import { syncReminders } from './reminders.js';
-import { at, dateKey, dayWindow } from './plan.js';
+import { collectDelivered, logText } from './log.js';
+import { at, dateKey, dayWindow, fillPlan, upcoming, removeReminder } from './plan.js';
 
 let data;
 let allowed = true;
+// set only after both confirmations; cleared when the schedule screen is left
+let peek = false;
+
+// drag and drop within one list
+function sortable(el, list, draw, options) {
+  Sortable.create(el, { animation: 150, forceFallback: true, fallbackTolerance: 4, ...options,
+    onEnd: ({ oldDraggableIndex: from, newDraggableIndex: to }) => {
+      if (from === to) return;
+      list.splice(to, 0, ...list.splice(from, 1));
+      setTimeout(draw);
+    } });
+}
+const handle = (cls) => h('span', { class: `handle ${cls}`, title: text.drag, 'aria-label': text.drag }, '⠿');
 const root = document.getElementById('app');
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -38,12 +53,14 @@ function icon(name, label, href, onclick) {
 // where Back leads: an entry opened from History goes back to History
 function parent() {
   const [page, habitId, entryId] = location.hash.slice(2).split('/');
+  if (page === 'schedule' || page === 'log') return '#/settings';
   return page === 'checkin' && entryId ? `#/history/${habitId}` : '#/';
 }
 const top = (title) => h('header', {}, icon('back', text.back, parent()), h('h1', {}, title));
 
 async function remind() {
   allowed = await syncReminders(data, text).catch(() => true);
+  // only redraw home: other screens may hold unsaved input
   if (!location.hash || location.hash === '#/') render();
 }
 const chip = (label, on, toggle) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick: (e) => {
@@ -84,39 +101,53 @@ function setup(habitId) {
   const field = (label, value, set, props = {}) => h('label', {}, label,
     h('input', { value, ...props, oninput: (e) => set(e.target.value) }));
 
+  const collapsed = new Set();
   function followup(q, f) {
     const input = h('input', { placeholder: text.newOption, 'aria-label': text.newOption });
     const addOption = () => {
       const value = input.value.trim();
       if (value && !f.options.includes(value)) { f.options.push(value); draw(); }
     };
-    return h('section', { class: 'card' },
-      h('div', { class: 'row' },
+    const chips = h('div', { class: 'chips' }, f.options.map((option) => h('span', { class: 'chip option' }, option,
+      h('button', { type: 'button', class: 'drop', 'aria-label': `${text.remove} ${option}`,
+        onclick: () => { f.options.splice(f.options.indexOf(option), 1); draw(); } }, '×'))));
+    sortable(chips, f.options, draw, { draggable: '.option', filter: '.drop', preventOnFilter: false, delay: 200, delayOnTouchOnly: true });
+    return h('section', { class: 'card followup' },
+      h('div', { class: 'row' }, handle('drag-f'),
         h('input', { class: 'grow strong', value: f.name, 'aria-label': text.followupName, oninput: (e) => { f.name = e.target.value; } }),
         h('button', { type: 'button', class: 'x', 'aria-label': text.remove, onclick: () => { q.followups.splice(q.followups.indexOf(f), 1); draw(); } }, '×')),
-      h('div', { class: 'chips' }, f.options.map((option) => h('button', { type: 'button', class: 'chip', 'aria-label': `${text.remove} ${option}`,
-        onclick: () => { f.options.splice(f.options.indexOf(option), 1); draw(); } }, `${option} ×`))),
+      chips,
       h('div', { class: 'row' }, input, h('button', { type: 'button', class: 'small', onclick: addOption }, text.add)));
   }
-  function draw() {
-    box.replaceChildren(...draft.questions.flatMap((q) => [
-      h('section', { class: 'question' },
-        h('div', { class: 'row' }, h('span', { class: 'grow' }, text.question),
+  function group(q) {
+    const open = !collapsed.has(q.id);
+    const title = h('span', { class: 'grow qtitle' }, open ? text.question : q.text || text.question);
+    const followups = h('div', { class: 'stack' }, q.followups.map((f) => followup(q, f)));
+    sortable(followups, q.followups, draw, { draggable: '.followup', handle: '.drag-f' });
+    return h('div', { class: 'group' },
+      h('div', { class: 'question' },
+        h('div', { class: 'row' }, handle('drag-q'), title,
+          h('button', { type: 'button', class: 'x chevron', 'aria-label': text.collapse, 'aria-expanded': String(open),
+            onclick: () => { if (open) collapsed.add(q.id); else collapsed.delete(q.id); draw(); } }, open ? '▾' : '▸'),
           draft.questions.length > 1 && h('button', { type: 'button', class: 'x', 'aria-label': text.remove,
             onclick: () => { draft.questions.splice(draft.questions.indexOf(q), 1); draw(); } }, '×')),
-        h('textarea', { rows: 2, 'aria-label': text.question, oninput: (e) => { q.text = e.target.value; } }, q.text)),
-      h('h3', {}, text.followups),
-      ...q.followups.map((f) => followup(q, f)),
-      h('button', { type: 'button', class: 'small', onclick: () => { q.followups.push({ id: newId(), name: '', options: [] }); draw(); } }, text.addFollowup)
-    ]));
+        open ? h('textarea', { rows: 2, 'aria-label': text.question, oninput: (e) => { q.text = e.target.value; } }, q.text)
+          : h('small', {}, `${text.followupCount}: ${q.followups.length}`)),
+      open && h('div', { class: 'body' }, h('h3', {}, text.followups), followups,
+        h('button', { type: 'button', class: 'small', onclick: () => { q.followups.push({ id: newId(), name: '', options: [] }); draw(); } }, text.addFollowup)));
+  }
+  function draw() {
+    box.replaceChildren(...draft.questions.map(group));
   }
   draw();
+  sortable(box, draft.questions, draw, { draggable: '.group', handle: '.drag-q' });
 
-  const clamp = (v, min, max, fallback) => Math.min(max, Math.max(min, Math.round(Number(v)) || fallback));
+  // an empty field falls back to the default, but 0 is a real value
+  const clamp = (v, min, max, fallback) => Math.min(max, Math.max(min, String(v).trim() === '' || Number.isNaN(Number(v)) ? fallback : Math.round(Number(v))));
   const submit = async () => {
     const texts = [draft.name, ...draft.questions.flatMap((q) => [q.text, ...q.followups.map((f) => f.name)])];
-    if (texts.some((t) => !t.trim())) { error.textContent = text.needName; return; }
-    draft.perDay = clamp(draft.perDay, 1, 10, 4);
+    if (texts.some((t) => !t.trim())) { collapsed.clear(); draw(); error.textContent = text.needName; return; }
+    draft.perDay = clamp(draft.perDay, 0, 10, 4);
     draft.gap = clamp(draft.gap, 0, 720, 90);
     data.habits[data.habits.findIndex((x) => x.id === habitId)] = draft;
     if (scheduleOf(draft) !== before) data.plan = {};
@@ -135,9 +166,10 @@ function setup(habitId) {
         return b;
       })),
       h('div', { class: 'row' },
-        field(text.perDay, draft.perDay, (v) => { draft.perDay = v; }, { type: 'number', min: 1, max: 10 }),
+        field(text.perDay, draft.perDay, (v) => { draft.perDay = v; }, { type: 'number', min: 0, max: 10 }),
         field(text.gap, draft.gap, (v) => { draft.gap = v; }, { type: 'number', min: 0 })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: draft.active, onchange: (e) => { draft.active = e.target.checked; } }), text.active)),
+    h('small', {}, text.dragHint),
     box,
     h('button', { type: 'button', class: 'small', onclick: () => { draft.questions.push({ id: newId(), text: '', followups: [] }); draw(); } }, text.addQuestion),
     error,
@@ -269,14 +301,86 @@ function settings() {
     h('section', { class: 'card' }, h('h2', {}, text.theme),
       h('div', { class: 'chips' }, options.map(([value, label]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(data.theme === value),
         onclick: async () => { data.theme = value; applyTheme(); render(); await save(data); } }, label)))),
+    h('button', { type: 'button', class: 'small', onclick: () => {
+      if (!window.confirm(text.sure) || !window.confirm(text.reallySure)) return;
+      peek = true;
+      go('#/schedule');
+    } }, text.showSchedule),
+    h('button', { type: 'button', class: 'small', onclick: () => go('#/log') }, text.showLog),
     h('small', {}, text.version)
+  ];
+}
+
+function schedule() {
+  let filter = '';
+  let shown = 1;
+  const result = h('div', { class: 'stack' });
+  fillPlan(data);
+  function draw() {
+    if (!filter || filter === 'none') { result.replaceChildren(); return; }
+    const all = upcoming(data).filter((n) => filter === 'all' || n.habitId === filter);
+    const today = dateKey(new Date());
+    const later = [...new Set(all.map((n) => dateKey(new Date(n.time))).filter((k) => k !== today))];
+    const keys = [today, ...later.slice(0, shown - 1)];
+    const rows = all.filter((n) => keys.includes(dateKey(new Date(n.time)))).map((n) => {
+      const name = n.kind === 'morning' ? text.morningRow
+        : `${habitById(n.habitId).name}${n.kind === 'dayEnd' ? ` (${text.dayRow})` : ''}`;
+      const time = new Date(n.time).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return h('tr', {}, h('td', {}, name), h('td', {}, time),
+        h('td', { class: 'del' }, icon('trash', `${text.delete} ${name} ${time}`, null, async () => {
+          if (!window.confirm(text.confirmReminder)) return;
+          removeReminder(data, n);
+          await save(data);
+          draw();
+          remind();
+        })));
+    });
+    result.replaceChildren(...[
+      !all.some((n) => dateKey(new Date(n.time)) === today) && h('p', {}, text.noneToday),
+      rows.length > 0 && h('table', {}, h('tr', {}, h('th', {}, text.habitName), h('th', {}, text.dateTime), h('th', {})), rows),
+      shown - 1 < later.length
+        ? h('button', { type: 'button', class: 'small', onclick: () => { shown += 1; draw(); } }, text.showMore)
+        : h('small', {}, text.noMore)
+    ].filter(Boolean));
+  }
+  const select = h('select', { 'aria-label': text.schedule, onchange: (e) => { filter = e.target.value; shown = 1; draw(); } },
+    h('option', { value: '', disabled: true, selected: true }, text.choose),
+    h('option', { value: 'none' }, text.none),
+    h('option', { value: 'all' }, text.all),
+    data.habits.map((x) => h('option', { value: x.id }, x.name)));
+  return [top(text.schedule), select, result];
+}
+
+function reminderLog() {
+  const box = h('textarea', { rows: 16, readonly: true, class: 'log', 'aria-label': text.logTitle });
+  const done = h('small', { role: 'status' });
+  const fill = () => { box.value = logText(data, text) || text.logEmpty; };
+  fill();
+  collectDelivered(data).then(async () => { await save(data); fill(); }).catch(() => {});
+  const copy = async () => {
+    box.select();
+    try { await navigator.clipboard.writeText(box.value); } catch { document.execCommand('copy'); }
+    done.textContent = text.copied;
+  };
+  return [
+    top(text.logTitle),
+    h('label', {}, text.logDays, h('input', { type: 'number', min: 1, max: 90, value: data.settings.logDays, onchange: async (e) => {
+      data.settings.logDays = Math.min(90, Math.max(1, Math.round(Number(e.target.value)) || 7));
+      e.target.value = data.settings.logDays;
+      fill();
+      await save(data);
+    } })),
+    box,
+    h('button', { type: 'button', class: 'primary', onclick: copy }, text.copy),
+    done
   ];
 }
 
 function render() {
   const [page = '', habitId, entryId] = location.hash.slice(2).split('/');
   const screens = { setup, checkin, history, day: dayOverview };
-  const screen = page === 'settings' ? settings : screens[page] && habitById(habitId) ? () => screens[page](habitId, entryId) : home;
+  if (page !== 'schedule') peek = false;
+  const screen = page === 'settings' ? settings : page === 'log' ? reminderLog : page === 'schedule' && peek ? schedule : screens[page] && habitById(habitId) ? () => screens[page](habitId, entryId) : home;
   root.replaceChildren(...screen().flat(2).filter(Boolean));
   window.scrollTo(0, 0);
 }
@@ -291,6 +395,8 @@ async function start() {
     if (location.hash && location.hash !== '#/') go(parent()); else App.exitApp();
   }).catch(() => {});
   LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
+    const entry = data.log.find((e) => e.id === notification.id);
+    if (entry) { entry.tapped = Date.now(); save(data); }
     if (notification.extra?.route) go(notification.extra.route);
   }).catch(() => {});
   // top up the plan and re-arm on every start and return to the app

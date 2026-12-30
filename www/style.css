@@ -8,9 +8,21 @@ h1{margin:0;font-size:23px;flex:1}h2{margin:0;font-size:17px}h3{margin:0;font-si
 small{color:var(--muted);font-size:13px}
 .grow{flex:1;min-width:0}.strong{font-weight:600}
 .card,.question{border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--card)}
-.question{background:var(--btn);color:#fff;font-weight:600}
+.question{background:var(--btn);color:#fff;font-weight:600;border-radius:10px 10px 0 0}
+.question small{color:#fff}
+.question:last-child{border-radius:10px}
+.group{border:2px solid var(--btn);border-radius:14px}
+.group .body{display:flex;flex-direction:column;gap:10px;padding:10px}
+.group .followup{border:1px solid var(--soft)}
+.qtitle{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.handle{display:flex;align-items:center;justify-content:center;width:32px;height:36px;flex:none;font-size:20px;cursor:grab;touch-action:none;user-select:none}
+span.option{display:inline-flex;align-items:center;gap:4px;padding-right:4px;user-select:none;-webkit-user-select:none}
+.drop{border:0;background:none;color:var(--muted);font-size:18px;width:30px;height:34px;padding:0}
+.sortable-ghost{opacity:.35}
+select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font:16px sans-serif;background:var(--card);color:var(--text)}
 .question textarea{font-size:18px;font-weight:600}
 .question .x{color:#fff}
+.question .row{margin:-4px 0}
 label{display:flex;flex-direction:column;gap:4px;flex:1;font-weight:600;font-size:14px}
 label.check{flex-direction:row;align-items:center;gap:10px;min-height:36px}
 input,textarea{width:100%;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:16px sans-serif;background:var(--card);color:var(--text)}
@@ -31,5 +43,6 @@ th,td{padding:9px 6px;text-align:left;vertical-align:top;border-top:1px solid va
 td a{color:var(--accent);display:inline-block;padding-bottom:6px}
 tr.day th{background:var(--soft)}
 td em{display:block}
+textarea.log{font:12px/1.7 monospace;white-space:pre;overflow:auto}
 td.del{padding:2px 0;width:38px}td.del .icon{width:38px;height:36px;color:var(--muted)}td.del svg{width:18px;height:18px}
 .error{color:#C0392B}.error:empty{display:none}

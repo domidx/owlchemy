@@ -47,6 +47,14 @@ export function fillPlan(data, now = new Date(), random = Math.random) {
   data.plan = plan;
 }
 
+// removes one upcoming reminder; it stays removed until the plan is rebuilt
+export function removeReminder(data, item) {
+  const day = data.plan[item.key];
+  if (item.kind === 'morning') day.message = null;
+  else if (item.kind === 'dayEnd') day.noEnd = { ...day.noEnd, [item.habitId]: true };
+  else day.habits[item.habitId] = day.habits[item.habitId].filter((t) => t !== item.time);
+}
+
 // Every notification that should still be pending.
 export function upcoming(data, now = Date.now()) {
   const [start, end] = dayWindow(data.settings);
@@ -58,10 +66,10 @@ export function upcoming(data, now = Date.now()) {
   for (const [key, day] of Object.entries(data.plan)) {
     const planned = data.habits.map((habit, i) => ({ habit, i })).filter(({ habit }) => habit.active && day.habits[habit.id]);
     if (!planned.length) continue;
-    if (day.message) add(at(key, start), 62, { kind: 'morning', message: day.message, route: '#/' });
+    if (day.message) add(at(key, start), 62, { kind: 'morning', key, message: day.message, route: '#/' });
     for (const { habit, i } of planned) {
-      for (const time of day.habits[habit.id]) add(time, i, { kind: 'checkin', route: `#/checkin/${habit.id}` });
-      if (data.settings.dayEnd) add(at(key, end), 32 + i, { kind: 'dayEnd', route: `#/day/${habit.id}/${key}` });
+      for (const time of day.habits[habit.id]) add(time, i, { kind: 'checkin', key, habitId: habit.id, route: `#/checkin/${habit.id}` });
+      if (data.settings.dayEnd && !day.noEnd?.[habit.id]) add(at(key, end), 32 + i, { kind: 'dayEnd', key, habitId: habit.id, route: `#/day/${habit.id}/${key}` });
     }
   }
   return list.sort((a, b) => a.time - b.time);

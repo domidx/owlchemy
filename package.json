@@ -1,6 +1,6 @@
 {
   "name": "owlchemy",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "scripts": {
     "build": "esbuild src/app.js --bundle --outfile=www/app.js"
@@ -10,7 +10,8 @@
     "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.2.1",
     "@capacitor/local-notifications": "9.0.1",
-    "@capacitor/preferences": "9.0.3"
+    "@capacitor/preferences": "9.0.3",
+    "sortablejs": "1.15.6"
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.1",

@@ -1,6 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { fillPlan, upcoming } from './plan.js';
 import { save } from './store.js';
+import { updateLog, collectDelivered } from './log.js';
 
 let queue = Promise.resolve();
 
@@ -14,6 +15,9 @@ export function syncReminders(data, text) {
     if (permission.display === 'prompt') permission = await LocalNotifications.requestPermissions();
     if (permission.display !== 'granted') return false;
     const wanted = upcoming(data);
+    await collectDelivered(data);
+    updateLog(data, wanted);
+    await save(data);
     const ids = new Set(wanted.map((n) => n.id));
     const pending = (await LocalNotifications.getPending()).notifications;
     const stale = pending

@@ -10,4 +10,4 @@ grep -q 'delivered_$id' "$PUB"
 # keep app data out of Android cloud backup
 sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' android/app/src/main/AndroidManifest.xml
 grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
-sed -i "s/versionCode 1$/versionCode ${BUILD_NUMBER:-1}/; s/versionName \"1.0\"/versionName \"0.3.1.${BUILD_NUMBER:-1}\"/" android/app/build.gradle
+sed -i "s/versionCode 1$/versionCode ${BUILD_NUMBER:-1}/; s/versionName \"1.0\"/versionName \"0.4.${BUILD_NUMBER:-1}\"/" android/app/build.gradle

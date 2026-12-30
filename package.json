@@ -1,16 +1,18 @@
 {
   "name": "owlchemy",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "scripts": {
-    "build": "esbuild src/app.js --bundle --outfile=www/app.js"
+    "build": "node build.mjs"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",
     "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
     "@capacitor/local-notifications": "9.0.1",
     "@capacitor/preferences": "9.0.3",
+    "@capacitor/share": "9.0.3",
     "sortablejs": "1.15.6"
   },
   "devDependencies": {

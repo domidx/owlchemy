@@ -2,6 +2,9 @@ import { SystemBars } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import Sortable from 'sortablejs';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+import { makeBackup, parseBackup, findExisting, applyImport, MAX_HABITS } from './backup.js';
 import text from './locales/en.json';
 import { load, save, newId } from './store.js';
 import { syncReminders } from './reminders.js';
@@ -53,7 +56,7 @@ function icon(name, label, href, onclick) {
 // where Back leads: an entry opened from History goes back to History
 function parent() {
   const [page, habitId, entryId] = location.hash.slice(2).split('/');
-  if (page === 'schedule' || page === 'log') return '#/settings';
+  if (['schedule', 'log', 'export', 'import'].includes(page)) return '#/settings';
   return page === 'checkin' && entryId ? `#/history/${habitId}` : '#/';
 }
 const top = (title) => h('header', {}, icon('back', text.back, parent()), h('h1', {}, title));
@@ -88,14 +91,30 @@ function home() {
           h('small', {}, habit.active ? `${text.active} · ${habit.days.every(Boolean) ? text.everyDay : text.someDays}` : text.paused)),
         icon('history', text.history, `#/history/${habit.id}`),
         icon('edit', text.edit, `#/setup/${habit.id}`)),
-      habit.active && h('a', { class: 'primary', href: `#/checkin/${habit.id}` }, text.rightNow)))
+      habit.active && h('a', { class: 'primary', href: `#/checkin/${habit.id}` }, text.rightNow))),
+    data.habits.length < MAX_HABITS && h('a', { class: 'small link', href: '#/setup/new' }, text.newHabit)
   ];
 }
 
 function setup(habitId) {
-  const draft = structuredClone(habitById(habitId));
+  const isNew = habitId === 'new';
+  const draft = isNew
+    ? { id: newId(), name: '', active: true, days: Array(7).fill(true), perDay: 3, gap: 90, questions: [{ id: newId(), text: '', followups: [] }] }
+    : structuredClone(habitById(habitId));
   const scheduleOf = (x) => JSON.stringify([x.days, x.perDay, x.gap, x.active]);
-  const before = scheduleOf(habitById(habitId));
+  const before = scheduleOf(draft);
+  // forget this habit's planned times only, so other habits keep theirs
+  const unplan = () => Object.values(data.plan).forEach((day) => { delete day.habits[draft.id]; delete day.noEnd?.[draft.id]; });
+  const removeHabit = async () => {
+    if (!window.confirm(text.confirmDeleteHabit)) return;
+    unplan();
+    data.habits = data.habits.filter((x) => x.id !== draft.id);
+    data.entries = data.entries.filter((e) => e.habitId !== draft.id);
+    data.log = data.log.filter((e) => e.habitId !== draft.id);
+    await save(data);
+    go('#/');
+    remind();
+  };
   const box = h('div', { class: 'stack' });
   const error = h('p', { class: 'error', role: 'alert' });
   const field = (label, value, set, props = {}) => h('label', {}, label,
@@ -149,14 +168,17 @@ function setup(habitId) {
     if (texts.some((t) => !t.trim())) { collapsed.clear(); draw(); error.textContent = text.needName; return; }
     draft.perDay = clamp(draft.perDay, 0, 10, 4);
     draft.gap = clamp(draft.gap, 0, 720, 90);
-    data.habits[data.habits.findIndex((x) => x.id === habitId)] = draft;
-    if (scheduleOf(draft) !== before) data.plan = {};
+    if (isNew) data.habits.push(draft);
+    else {
+      data.habits[data.habits.findIndex((x) => x.id === habitId)] = draft;
+      if (scheduleOf(draft) !== before) unplan();
+    }
     await save(data);
     go('#/');
     remind();
   };
   return [
-    top(text.edit),
+    top(isNew ? text.newHabitTitle : text.edit),
     h('section', { class: 'card' },
       field(text.name, draft.name, (v) => { draft.name = v; }),
       h('span', {}, text.days),
@@ -173,7 +195,8 @@ function setup(habitId) {
     box,
     h('button', { type: 'button', class: 'small', onclick: () => { draft.questions.push({ id: newId(), text: '', followups: [] }); draw(); } }, text.addQuestion),
     error,
-    h('button', { type: 'button', class: 'primary', onclick: submit }, text.save)
+    h('button', { type: 'button', class: 'primary', onclick: submit }, text.save),
+    !isNew && h('button', { type: 'button', class: 'small', onclick: removeHabit }, text.deleteHabit)
   ];
 }
 
@@ -301,14 +324,103 @@ function settings() {
     h('section', { class: 'card' }, h('h2', {}, text.theme),
       h('div', { class: 'chips' }, options.map(([value, label]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(data.theme === value),
         onclick: async () => { data.theme = value; applyTheme(); render(); await save(data); } }, label)))),
-    h('button', { type: 'button', class: 'small', onclick: () => {
-      if (!window.confirm(text.sure) || !window.confirm(text.reallySure)) return;
-      peek = true;
-      go('#/schedule');
-    } }, text.showSchedule),
-    h('button', { type: 'button', class: 'small', onclick: () => go('#/log') }, text.showLog),
-    h('small', {}, text.version)
+    h('section', { class: 'card' }, h('h2', {}, text.reminders),
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'small', onclick: () => {
+          if (!window.confirm(text.sure) || !window.confirm(text.reallySure)) return;
+          peek = true;
+          go('#/schedule');
+        } }, text.scheduleButton),
+        h('button', { type: 'button', class: 'small', onclick: () => go('#/log') }, text.pastButton))),
+    h('section', { class: 'card' }, h('h2', {}, text.data),
+      h('div', { class: 'row' },
+        h('a', { class: 'small link', href: '#/export' }, text.export),
+        h('a', { class: 'small link', href: '#/import' }, text.import))),
+    h('section', { class: 'card' }, h('h2', {}, text.about),
+      h('p', {}, `${text.version} ${__VERSION__}`),
+      __REPO_URL__ && h('a', { href: __REPO_URL__ }, text.repository))
   ];
+}
+
+const checkbox = (label, checked, onchange) => h('label', { class: 'check' },
+  h('input', { type: 'checkbox', checked, onchange: (e) => onchange(e.target.checked) }), label);
+
+function exportScreen() {
+  const chosen = new Set(data.habits.map((x) => x.id));
+  const list = h('section', { class: 'card' });
+  const status = h('p', { role: 'status' });
+  const draw = () => list.replaceChildren(
+    checkbox(text.selectAll, chosen.size === data.habits.length, (on) => { data.habits.forEach((x) => (on ? chosen.add(x.id) : chosen.delete(x.id))); draw(); }),
+    ...data.habits.map((x) => checkbox(x.name, chosen.has(x.id), (on) => { if (on) chosen.add(x.id); else chosen.delete(x.id); draw(); })));
+  draw();
+  const file = () => {
+    const pad = (n) => String(n).padStart(2, '0');
+    const d = new Date();
+    return { path: `owlchemy-${dateKey(d)}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.json`,
+      data: JSON.stringify(makeBackup(data, [...chosen]), null, 1), encoding: Encoding.UTF8 };
+  };
+  const toDocuments = async () => {
+    if (!chosen.size) { status.textContent = text.nothing; return; }
+    const f = file();
+    try {
+      await Filesystem.writeFile({ ...f, directory: Directory.Documents });
+      status.textContent = `${text.savedTo} ${f.path}`;
+    } catch { status.textContent = text.saveFailed; }
+  };
+  const share = async () => {
+    if (!chosen.size) { status.textContent = text.nothing; return; }
+    try {
+      const { uri } = await Filesystem.writeFile({ ...file(), directory: Directory.Cache });
+      await Share.share({ files: [uri] });
+    } catch (e) { if (!/cancel/i.test(e.message)) status.textContent = `${text.failed}: ${e.message}`; }
+  };
+  return [
+    top(text.export), list,
+    h('button', { type: 'button', class: 'primary', onclick: toDocuments }, text.save2docs),
+    h('button', { type: 'button', class: 'small', onclick: share }, text.share),
+    status
+  ];
+}
+
+function importScreen() {
+  const box = h('div', { class: 'stack' });
+  const status = h('p', { role: 'status' });
+  function show(file) {
+    // a habit without history here is most likely the untouched starter, so replacing it is the safer default
+    const choices = file.habits.map((x) => {
+      const existing = findExisting(data, x);
+      return { id: x.id, name: x.name, count: x.entries.length, on: true, existing,
+        mode: existing && data.entries.some((e) => e.habitId === existing.id) ? 'merge' : 'replace' };
+    });
+    let withSettings = data.entries.length === 0;
+    const draw = () => box.replaceChildren(
+      h('section', { class: 'card' },
+        checkbox(text.selectAll, choices.every((c) => c.on), (on) => { choices.forEach((c) => { c.on = on; }); draw(); })),
+      ...choices.map((c) => h('section', { class: 'card' },
+        checkbox(`${c.name} (${c.count})`, c.on, (on) => { c.on = on; draw(); }),
+        c.existing && [h('small', {}, text.exists), h('div', { class: 'chips' }, ['merge', 'both', 'replace'].map((mode) =>
+          h('button', { type: 'button', class: 'chip', 'aria-pressed': String(c.mode === mode), onclick: () => { c.mode = mode; draw(); } }, text[mode])))]
+          .reduce((frag, el) => { frag.append(el); return frag; }, h('div', { class: 'stack' })))),
+      h('section', { class: 'card' }, checkbox(text.withSettings, withSettings, (on) => { withSettings = on; })),
+      h('button', { type: 'button', class: 'primary', onclick: async (e) => {
+        const picked = choices.filter((c) => c.on);
+        if (!picked.length && !withSettings) { status.textContent = text.nothing; return; }
+        e.currentTarget.disabled = true;
+        const skipped = applyImport(data, file, picked, withSettings, newId);
+        await save(data);
+        applyTheme();
+        box.replaceChildren(h('a', { class: 'primary', href: '#/' }, text.back));
+        status.textContent = skipped ? `${text.imported} ${text.skipped}` : text.imported;
+        remind();
+      } }, text.importSelected));
+    draw();
+  }
+  const input = h('input', { type: 'file', accept: '.json,application/json', onchange: async (e) => {
+    status.textContent = '';
+    box.replaceChildren();
+    try { show(parseBackup(await e.target.files[0].text())); } catch { status.textContent = text.badFile; }
+  } });
+  return [top(text.import), h('label', {}, text.chooseFile, input), box, status];
 }
 
 function schedule() {
@@ -380,7 +492,8 @@ function render() {
   const [page = '', habitId, entryId] = location.hash.slice(2).split('/');
   const screens = { setup, checkin, history, day: dayOverview };
   if (page !== 'schedule') peek = false;
-  const screen = page === 'settings' ? settings : page === 'log' ? reminderLog : page === 'schedule' && peek ? schedule : screens[page] && habitById(habitId) ? () => screens[page](habitId, entryId) : home;
+  const plain = { settings, log: reminderLog, export: exportScreen, import: importScreen };
+  const screen = plain[page] ? plain[page] : page === 'schedule' && peek ? schedule : screens[page] && (habitById(habitId) || (page === 'setup' && habitId === 'new' && data.habits.length < MAX_HABITS)) ? () => screens[page](habitId, entryId) : home;
   root.replaceChildren(...screen().flat(2).filter(Boolean));
   window.scrollTo(0, 0);
 }

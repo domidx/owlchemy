@@ -257,16 +257,17 @@ function checkin(habitId, entryId, day) {
     .filter((e) => e.habitId === habitId && !e.day && dateKey(new Date(e.time)) === dayKey)
     .sort((a, b) => a.time.localeCompare(b.time));
   return [
-    top(dayKey ? `${habit.name} · ${text.dayOverview}` : habit.name),
+    h('div', { class: 'bar-top' },
+      top(dayKey ? `${habit.name} · ${text.dayOverview}` : habit.name,
+        old && icon('trash', text.deleteEntry, null, remove),
+        icon('save', text.save, null, submit))),
     h('small', {}, old ? `${text.editing} ${when(old.time)}`
       : dayKey ? text.wholeDay
         : last ? `${text.sinceLast}. ${text.lastAt}: ${when(last)}` : text.sinceLast),
     sameDay && sameDay.length > 0 && [h('h3', {}, text.today), entryTable(habit, sameDay, false)],
     cards,
     h('section', { class: 'card' }, h('label', {}, text.note,
-      h('textarea', { rows: 3, oninput: (e) => { draft.note = e.target.value; } }, draft.note))),
-    h('button', { type: 'button', class: 'primary', onclick: submit }, text.save),
-    old && h('button', { type: 'button', class: 'small', onclick: remove }, text.deleteEntry)
+      h('textarea', { rows: 3, oninput: (e) => { draft.note = e.target.value; } }, draft.note)))
   ];
 }
 

@@ -6,6 +6,11 @@ lets you add context with follow-up options, and shows you the patterns.
 The name plays on "alchemy": nobody knows yet whether it turns data into gold, and the owl is there to keep
 things wise.
 
+<p>
+  <img src="screenshots/home.png" alt="Home screen with two example habits" width="260">
+  <img src="screenshots/home-dark.png" alt="Home screen in the dark theme" width="260">
+</p>
+
 ## Purpose
 
 Many habits are hard to see from the inside. Owlchemy helps you observe them: what happens, when, and what
@@ -21,6 +26,11 @@ the last check-in?" It is a personal diary tool, not medical advice or treatment
    picked, and you can add a note.
 4. **Look back** in an end-of-day overview, the History list and the Summary.
 
+<p>
+  <img src="screenshots/habit-setup.png" alt="Habit setup screen" width="260">
+  <img src="screenshots/check-in.png" alt="Check-in screen" width="260">
+</p>
+
 ## Features
 
 - Up to 10 habits, each with its own questions and schedule
@@ -34,6 +44,14 @@ the last check-in?" It is a personal diary tool, not medical advice or treatment
 - Light, dark or system theme
 - English text, kept in one file so other languages can be added
 
+<p>
+  <img src="screenshots/history.png" alt="History table" width="260">
+  <img src="screenshots/summary.png" alt="Summary with heatmap and follow-up bars" width="260">
+  <img src="screenshots/settings.png" alt="Settings screen" width="260">
+</p>
+
+*Screenshots show example data.*
+
 ## Privacy
 
 - No account and no server. Your data stays on the phone.
@@ -43,8 +61,18 @@ the last check-in?" It is a personal diary tool, not medical advice or treatment
 
 ## Install
 
-Requires Android 8.0 or newer. You build your own APK with GitHub Actions, so no development tools are
-needed on your computer apart from a way to create a signing key.
+Requires Android 8.0 or newer.
+
+1. On your phone, download `owlchemy.apk` from the [latest release](../../releases/latest).
+2. Open it and allow installing unknown apps. If Android blocks it because of developer verification, see
+   [Google's guide](https://developer.android.com/developer-verification/guides).
+
+To update, install the newer APK over the old one. **Uninstalling erases your data**, so export first.
+
+## Build your own
+
+You can build your own APK with GitHub Actions. The only tool needed on your computer is one to create a
+signing key.
 
 ### 1. Fork and create a signing key
 
@@ -70,15 +98,12 @@ In Settings > Secrets and variables > Actions:
 
 ### 3. Build
 
-Open the Actions tab (enable workflows on a fork), choose **Build APK** and **Run workflow**. When it
-finishes, download the `owlchemy-apk` artifact and unzip it.
+Open the Actions tab (enable workflows on a fork), choose **Build APK** and **Run workflow**. The APK is
+attached to the run as `owlchemy-apk`, and the first build of each `package.json` version is also published
+under Releases. To publish a new release, raise the version number.
 
-### 4. Install on your phone
-
-Copy `owlchemy.apk` to the phone, open it and allow installing unknown apps. If Android blocks it because of
-developer verification, see [Google's guide](https://developer.android.com/developer-verification/guides).
-
-To update, install the new APK over the old one. **Uninstalling erases your data**, so export first.
+An APK signed with your key cannot be installed over one signed with another key. Export your data,
+uninstall, install and import.
 
 ## Good to know
 
@@ -98,7 +123,8 @@ To update, install the new APK over the old one. **Uninstalling erases your data
 | `www/` | Page, styles and logo |
 | `assets/res/` | Android icons |
 | `scripts/prepare-android.sh` | Adjustments to the generated Android project |
-| `.github/workflows/build.yml` | Builds and signs the APK |
+| `.github/workflows/build.yml` | Builds, signs and releases the APK |
+| `screenshots/` | Images used in this README |
 
 Built with [Capacitor](https://capacitorjs.com/) and plain JavaScript. The Android project is generated during
 the build and is not stored here.

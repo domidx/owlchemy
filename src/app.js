@@ -41,6 +41,8 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 const ICONS = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  save: '<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v5h7V3M7 21v-7h10v7"/>',
   summary: '<path d="M5 20v-8M12 20V4M19 20v-11"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
@@ -61,7 +63,7 @@ function parent() {
   if (['schedule', 'log', 'export', 'import'].includes(page)) return '#/settings';
   return page === 'checkin' && entryId ? `#/history/${habitId}` : '#/';
 }
-const top = (title) => h('header', {}, icon('back', text.back, parent()), h('h1', {}, title));
+const top = (title, ...actions) => h('header', {}, icon('back', text.back, parent()), h('h1', {}, title), actions);
 
 async function remind() {
   allowed = await syncReminders(data, text).catch(() => true);
@@ -85,7 +87,9 @@ function home() {
   return [
     h('header', {},
       h('img', { src: `owl-${document.documentElement.dataset.theme}.png`, alt: '', width: 48, height: 48, id: 'owl' }),
-      h('h1', {}, text.title), icon('settings', text.settings, '#/settings')),
+      h('h1', {}, text.title),
+      data.habits.length < MAX_HABITS && icon('plus', text.newHabit, '#/setup/new'),
+      icon('settings', text.settings, '#/settings')),
     !allowed && h('p', { class: 'error' }, text.noPermission),
     data.habits.map((habit) => h('section', { class: 'card' },
       h('div', { class: 'row' },
@@ -94,8 +98,7 @@ function home() {
         icon('summary', text.summary, `#/summary/${habit.id}`),
         icon('history', text.history, `#/history/${habit.id}`),
         icon('edit', text.edit, `#/setup/${habit.id}`)),
-      habit.active && h('a', { class: 'primary', href: `#/checkin/${habit.id}` }, text.rightNow))),
-    data.habits.length < MAX_HABITS && h('a', { class: 'small link newhabit', href: '#/setup/new' }, text.newHabit)
+      habit.active && h('a', { class: 'primary', href: `#/checkin/${habit.id}` }, text.rightNow)))
   ];
 }
 
@@ -181,7 +184,11 @@ function setup(habitId) {
     remind();
   };
   return [
-    top(isNew ? text.newHabitTitle : text.edit),
+    h('div', { class: 'bar-top' },
+      top(isNew ? text.newHabitTitle : text.edit,
+        !isNew && icon('trash', text.deleteHabit, null, removeHabit),
+        icon('save', text.save, null, submit)),
+      error),
     h('section', { class: 'card' },
       field(text.name, draft.name, (v) => { draft.name = v; }),
       h('span', {}, text.days),
@@ -197,9 +204,6 @@ function setup(habitId) {
     h('small', {}, text.dragHint),
     box,
     h('button', { type: 'button', class: 'small', onclick: () => { draft.questions.push({ id: newId(), text: '', followups: [] }); draw(); } }, text.addQuestion),
-    error,
-    h('button', { type: 'button', class: 'primary', onclick: submit }, text.save),
-    !isNew && h('button', { type: 'button', class: 'small', onclick: removeHabit }, text.deleteHabit)
   ];
 }
 

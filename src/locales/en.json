@@ -152,7 +152,7 @@
   "arrived": "arrived",
   "tapped": "tapped",
   "checkinAt": "check-in",
-  "newHabit": "+ New habit",
+  "newHabit": "New habit",
   "newHabitTitle": "New habit",
   "deleteHabit": "Delete habit",
   "confirmDeleteHabit": "Delete this habit and all its history?",

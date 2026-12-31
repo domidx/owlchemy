@@ -92,7 +92,7 @@ function home() {
         icon('history', text.history, `#/history/${habit.id}`),
         icon('edit', text.edit, `#/setup/${habit.id}`)),
       habit.active && h('a', { class: 'primary', href: `#/checkin/${habit.id}` }, text.rightNow))),
-    data.habits.length < MAX_HABITS && h('a', { class: 'small link', href: '#/setup/new' }, text.newHabit)
+    data.habits.length < MAX_HABITS && h('a', { class: 'small link newhabit', href: '#/setup/new' }, text.newHabit)
   ];
 }
 

@@ -180,5 +180,36 @@
   "importSelected": "Import selected",
   "imported": "Import finished.",
   "skipped": "Some habits were not added: the limit is 10.",
-  "nothing": "Select at least one habit."
+  "nothing": "Select at least one habit.",
+  "summary": "Summary",
+  "questionLabel": "Question",
+  "periods": {
+    "week": "1 week",
+    "month": "4 weeks",
+    "all": "All"
+  },
+  "whenYes": "When Yes was reported",
+  "heatHint": "Yes / answered. A stronger colour means a larger share of Yes. Cells with fewer than 3 answers are not coloured.",
+  "blocks": [
+    "Morn",
+    "Mid",
+    "Aft",
+    "Eve"
+  ],
+  "weekdays": [
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+    "Sun"
+  ],
+  "total": "All",
+  "blockNote": "Your day in four equal blocks, by check-in time:",
+  "allCheckins": "All check-ins: Yes",
+  "of": "of",
+  "noAnswers": "No answers in this period yet.",
+  "noPicks": "Nothing picked in this period yet.",
+  "together": "Shows what tends to go together, not what causes what."
 }

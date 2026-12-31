@@ -4,6 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import Sortable from 'sortablejs';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { PERIODS, answered, heatmap, options } from './summary.js';
 import { makeBackup, parseBackup, findExisting, applyImport, MAX_HABITS } from './backup.js';
 import text from './locales/en.json';
 import { load, save, newId } from './store.js';
@@ -40,6 +41,7 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 const ICONS = {
+  summary: '<path d="M5 20v-8M12 20V4M19 20v-11"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
@@ -89,6 +91,7 @@ function home() {
       h('div', { class: 'row' },
         h('div', { class: 'grow' }, h('h2', {}, habit.name),
           h('small', {}, habit.active ? `${text.active} · ${habit.days.every(Boolean) ? text.everyDay : text.someDays}` : text.paused)),
+        icon('summary', text.summary, `#/summary/${habit.id}`),
         icon('history', text.history, `#/history/${habit.id}`),
         icon('edit', text.edit, `#/setup/${habit.id}`)),
       habit.active && h('a', { class: 'primary', href: `#/checkin/${habit.id}` }, text.rightNow))),
@@ -298,6 +301,63 @@ function history(habitId) {
   ];
 }
 
+function summary(habitId) {
+  const habit = habitById(habitId);
+  let question = habit.questions[0];
+  let period = 'month';
+  let followup = null;
+  const box = h('div', { class: 'stack' });
+  const pick = (label, on, onclick) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick }, label);
+  const ratio = (c) => `${c.yes}/${c.total}`;
+  // five shades by share of Yes; too few answers stay uncoloured
+  const cell = (c) => h('td', { class: c.total < 3 ? 'few' : `level${Math.ceil((c.yes / c.total) * 4)}` }, c.total ? ratio(c) : '–');
+  const clock = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+
+  function followups(list, all) {
+    if (!question.followups.length) return null;
+    const current = question.followups.find((f) => f.id === followup) ?? question.followups[0];
+    const items = options(list, current.id);
+    const max = Math.max(1, ...items.map((x) => x.total));
+    const bar = (cls, n) => {
+      const el = h('span', { class: cls });
+      el.style.width = `${(n / max) * 100}%`;
+      return el;
+    };
+    return h('section', { class: 'card' }, h('h2', {}, text.followups),
+      h('div', { class: 'chips' }, question.followups.map((f) => pick(f.name, f === current, () => { followup = f.id; draw(); }))),
+      h('small', { class: 'legend' }, h('i', { class: 'yes' }), text.yes, h('i', { class: 'no' }), text.no,
+        h('span', {}, `${text.allCheckins} ${all.yes} ${text.of} ${all.total}`)),
+      items.length
+        ? items.map((x) => h('div', { class: 'barrow' }, h('span', {}, x.name),
+          h('span', { class: 'bar', role: 'img', 'aria-label': `${x.name}: ${x.yes} ${text.yes}, ${x.total - x.yes} ${text.no}` },
+            bar('yes', x.yes), bar('no', x.total - x.yes)),
+          h('span', {}, `${x.yes} ${text.of} ${x.total}`)))
+        : h('p', {}, text.noPicks),
+      h('small', {}, text.together));
+  }
+  function draw() {
+    const list = answered(data, habitId, question.id, PERIODS[period]);
+    const map = heatmap(list, data.settings);
+    const [start, end] = dayWindow(data.settings);
+    const table = h('table', { class: 'heat' },
+      h('tr', {}, h('td', {}), [...text.blocks, text.total].map((b) => h('th', {}, b))),
+      map.cells.map((row, i) => h('tr', {}, h('th', {}, text.weekdays[i]), row.map(cell), h('td', { class: 'strong' }, ratio(map.rows[i])))),
+      h('tr', {}, h('th', {}, text.total), map.columns.map((c) => h('td', { class: 'strong' }, ratio(c))), h('td', { class: 'strong' }, ratio(map.all))));
+    const bounds = [0, 1, 2, 3, 4].map((i) => clock(start + ((end - start) * i) / 4)).join(' · ');
+    box.replaceChildren(...[
+      h('div', { class: 'chips' }, Object.keys(PERIODS).map((k) => pick(text.periods[k], k === period, () => { period = k; draw(); }))),
+      list.length === 0
+        ? h('p', {}, text.noAnswers)
+        : h('section', { class: 'card' }, h('h2', {}, text.whenYes), h('small', {}, text.heatHint), table, h('small', {}, `${text.blockNote} ${bounds}`)),
+      list.length > 0 && followups(list, map.all)
+    ].filter(Boolean));
+  }
+  draw();
+  const select = h('select', { onchange: (e) => { question = habit.questions.find((q) => q.id === e.target.value); followup = null; draw(); } },
+    habit.questions.map((q) => h('option', { value: q.id }, q.text)));
+  return [top(`${habit.name} · ${text.summary}`), h('label', {}, text.questionLabel, select), box];
+}
+
 // the end-of-day notification: one overview per habit and day
 function dayOverview(habitId, key) {
   const existing = data.entries.find((e) => e.habitId === habitId && e.day === key);
@@ -490,7 +550,7 @@ function reminderLog() {
 
 function render() {
   const [page = '', habitId, entryId] = location.hash.slice(2).split('/');
-  const screens = { setup, checkin, history, day: dayOverview };
+  const screens = { setup, checkin, history, summary, day: dayOverview };
   if (page !== 'schedule') peek = false;
   const plain = { settings, log: reminderLog, export: exportScreen, import: importScreen };
   const screen = plain[page] ? plain[page] : page === 'schedule' && peek ? schedule : screens[page] && (habitById(habitId) || (page === 'setup' && habitId === 'new' && data.habits.length < MAX_HABITS)) ? () => screens[page](habitId, entryId) : home;

@@ -36,7 +36,8 @@ the last check-in?" It is a personal diary tool, not medical advice or treatment
 - Up to 10 habits, each with its own questions and schedule
 - Reminders at random times within your day, planned 14 days ahead; they work offline
 - A morning message (use the built-in ones or your own) and an optional end-of-day overview
-- History with editing and deleting
+- History grouped by day, collapsible, with Yes/No totals, editing and deleting
+- Update check against this repository's releases, at launch and from Settings > About
 - Summary per habit and question: a heatmap of Yes by weekday and time of day, and follow-up bars
 - Drag and drop to reorder questions, follow-ups and options
 - Export and import of habits and history as a JSON file
@@ -56,7 +57,9 @@ the last check-in?" It is a personal diary tool, not medical advice or treatment
 
 - No account and no server. Your data stays on the phone.
 - Android cloud backup is turned off for the app.
-- The app sends no data. It still declares Android's default internet permission.
+- Your habits and answers are never sent anywhere. The only network request asks GitHub for the latest
+  release number, at launch and when you tap **Check for update**. As with any web request, GitHub sees your
+  IP address.
 - Export files are plain text and include your notes, so store them somewhere private.
 
 ## Install
@@ -67,7 +70,7 @@ Requires Android 8.0 or newer.
 2. Open it and allow installing unknown apps. If Android blocks it because of developer verification, see
    [Google's guide](https://developer.android.com/developer-verification/guides).
 
-To update, install the newer APK over the old one. **Uninstalling erases your data**, so export first.
+The app tells you when a newer release exists; it does not install it by itself. To update, install the newer APK over the old one. **Uninstalling erases your data**, so export first.
 
 ## Build your own
 
@@ -119,6 +122,7 @@ uninstall, install and import.
 | `src/plan.js`, `src/reminders.js` | When reminders happen and how they are scheduled |
 | `src/summary.js`, `src/log.js` | Summary counts and the past-reminder log |
 | `src/store.js`, `src/backup.js` | Saved data, export and import |
+| `src/update.js` | Checks for a newer release |
 | `src/locales/en.json` | All text shown in the app |
 | `www/` | Page, styles and logo |
 | `assets/res/` | Android icons |

@@ -10,12 +10,17 @@ import text from './locales/en.json';
 import { load, save, newId } from './store.js';
 import { syncReminders } from './reminders.js';
 import { collectDelivered, logText } from './log.js';
+import { isNewer, latestVersion, releasesPage } from './update.js';
 import { at, dateKey, dayWindow, fillPlan, upcoming, removeReminder } from './plan.js';
 
 let data;
 let allowed = true;
 // set only after both confirmations; cleared when the schedule screen is left
 let peek = false;
+// a newer released version, once a check has found one
+let update = null;
+// which days are open in History; kept while an entry from that list is being edited
+let historyView = null;
 
 // drag and drop within one list
 function sortable(el, list, draw, options) {
@@ -42,6 +47,8 @@ function h(tag, props = {}, ...children) {
 }
 const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
+  expand: '<path d="M7 9l5-5 5 5M7 15l5 5 5-5"/>',
+  collapse: '<path d="M7 4l5 5 5-5M7 20l5-5 5 5"/>',
   save: '<path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v5h7V3M7 21v-7h10v7"/>',
   summary: '<path d="M5 20v-8M12 20V4M19 20v-11"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
@@ -91,6 +98,7 @@ function home() {
       data.habits.length < MAX_HABITS && icon('plus', text.newHabit, '#/setup/new'),
       icon('settings', text.settings, '#/settings')),
     !allowed && h('p', { class: 'error' }, text.noPermission),
+    update && h('section', { class: 'card' }, newVersion()),
     data.habits.map((habit) => h('section', { class: 'card' },
       h('div', { class: 'row' },
         h('div', { class: 'grow' }, h('h2', {}, habit.name),
@@ -264,7 +272,7 @@ function checkin(habitId, entryId, day) {
     h('small', {}, old ? `${text.editing} ${when(old.time)}`
       : dayKey ? text.wholeDay
         : last ? `${text.sinceLast}. ${text.lastAt}: ${when(last)}` : text.sinceLast),
-    sameDay && sameDay.length > 0 && [h('h3', {}, text.today), entryTable(habit, sameDay, false)],
+    sameDay && sameDay.length > 0 && [h('h3', {}, text.today), entryTable(habit, sameDay)],
     cards,
     h('section', { class: 'card' }, h('label', {}, text.note,
       h('textarea', { rows: 3, oninput: (e) => { draft.note = e.target.value; } }, draft.note)))
@@ -278,32 +286,80 @@ async function removeEntry(entry) {
   return true;
 }
 
-function entryTable(habit, entries, editable) {
-  const rows = [];
-  let day = '';
+// "Fri 1 Jan 2027"
+const dayTitle = (key) => {
+  const date = new Date(at(key, 12 * 60));
+  const name = (options) => date.toLocaleDateString([], options);
+  return `${name({ weekday: 'short' })} ${date.getDate()} ${name({ month: 'short' })} ${date.getFullYear()}`;
+};
+
+// entries by calendar day, keeping their order; a day overview belongs to the day it is about
+function byDay(entries) {
+  const days = new Map();
   for (const e of entries) {
-    const date = new Date(e.day ? at(e.day, 0) : e.time);
-    const label = date.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
-    if (label !== day) { day = label; rows.push(h('tr', { class: 'day' }, h('th', { colspan: editable ? 4 : 3 }, label))); }
+    const key = e.day ?? dateKey(new Date(e.time));
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(e);
+  }
+  return days;
+}
+
+// Yes and No per question, in the habit's order; day overviews are not counted
+function dayCounts(habit, entries) {
+  const count = (value) => habit.questions.map((q) => entries
+    .filter((e) => !e.day && e.answers.some((a) => a.qid === q.id && a.a === value)).length).join(' / ');
+  return [['Yes', text.yes], ['No', text.no]].map(([value, label]) => h('span', {}, `${label}: `, h('b', {}, count(value))));
+}
+
+// onDelete makes the table editable
+function entryRows(habit, entries, onDelete) {
+  return entries.map((e) => {
     const picked = e.answers.flatMap((a) => a.f.flatMap((f) => (f.picked.length
       ? [`${f.picked.every((o) => ['Yes', 'No', 'Not sure'].includes(o)) ? `${f.name} ` : ''}${f.picked.join(', ')}`] : [])));
     const time = e.day ? text.day : new Date(e.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    rows.push(h('tr', {},
-      h('td', {}, editable ? h('a', { href: `#/checkin/${habit.id}/${e.id}` }, time) : time),
+    return h('tr', {},
+      h('td', {}, onDelete ? h('a', { href: `#/checkin/${habit.id}/${e.id}` }, time) : time),
       h('td', { class: 'strong' }, e.answers.map((a) => (a.a === 'Yes' ? text.yes : a.a === 'No' ? text.no : '–')).join(' / ')),
       h('td', {}, picked.join(' · '), e.note && h('em', {}, e.note)),
-      editable && h('td', { class: 'del' }, icon('trash', `${text.delete} ${label} ${time}`, null, async () => { if (await removeEntry(e)) render(); }))));
-  }
-  return h('table', {}, h('tr', {}, h('th', {}, text.time), h('th', {}, habit.name), h('th', {}, text.answers), editable && h('th', {})), rows);
+      onDelete && h('td', { class: 'del' }, icon('trash', `${text.delete} ${dayTitle(e.day ?? dateKey(new Date(e.time)))} ${time}`, null,
+        async () => { if (await removeEntry(e)) onDelete(); })));
+  });
 }
+
+const tableHead = (habit, editable) => h('tr', {}, h('th', {}, text.time), h('th', {}, habit.name), h('th', {}, text.answers), editable && h('th', {}));
+
+const entryTable = (habit, entries) => h('table', {}, tableHead(habit, false), entryRows(habit, entries));
 
 function history(habitId) {
   const habit = habitById(habitId);
-  const entries = data.entries.filter((e) => e.habitId === habitId).sort((a, b) => b.time.localeCompare(a.time));
-  return [
-    top(`${habit.name} · ${text.history}`),
-    entries.length ? [entryTable(habit, entries, true), h('small', {}, text.tapTime)] : h('p', {}, text.noEntries)
-  ];
+  if (historyView?.habitId !== habitId) historyView = { habitId, open: new Set([dateKey(new Date())]) };
+  const { open } = historyView;
+  const box = h('div', { class: 'stack' });
+  const bar = h('div', { class: 'bar-top' });
+  function draw() {
+    const days = byDay(data.entries.filter((e) => e.habitId === habitId).sort((a, b) => b.time.localeCompare(a.time)));
+    const keys = [...days.keys()].sort().reverse();
+    const allOpen = keys.every((k) => open.has(k));
+    bar.replaceChildren(top(`${habit.name} · ${text.history}`, keys.length > 0 && icon(allOpen ? 'collapse' : 'expand',
+      allOpen ? text.collapseAll : text.expandAll, null, () => { keys.forEach((k) => (allOpen ? open.delete(k) : open.add(k))); draw(); })));
+    const rows = keys.flatMap((key) => {
+      const isOpen = open.has(key);
+      const head = h('tr', { class: 'day' }, h('th', { colspan: 4 },
+        h('button', { type: 'button', 'aria-expanded': String(isOpen), onclick: () => {
+          if (isOpen) open.delete(key); else open.add(key);
+          draw();
+        } },
+        h('span', { class: 'sign', 'aria-hidden': 'true' }, isOpen ? '−' : '+'),
+        h('span', { class: 'date' }, dayTitle(key)),
+        h('span', { class: `counts${habit.questions.length > 1 ? ' stacked' : ''}` }, dayCounts(habit, days.get(key))))));
+      return [head, ...(isOpen ? entryRows(habit, days.get(key), draw) : [])];
+    });
+    box.replaceChildren(...(keys.length
+      ? [h('table', {}, tableHead(habit, true), rows), h('small', {}, text.tapTime)]
+      : [h('p', {}, text.noEntries)]));
+  }
+  draw();
+  return [bar, box];
 }
 
 function summary(habitId) {
@@ -403,8 +459,33 @@ function settings() {
         h('a', { class: 'small link', href: '#/import' }, text.import))),
     h('section', { class: 'card' }, h('h2', {}, text.about),
       h('p', {}, `${text.version} ${__VERSION__}`),
-      __REPO_URL__ && h('a', { href: __REPO_URL__ }, text.repository))
+      __REPO_URL__ && [...updateCheck(), h('a', { href: __REPO_URL__ }, text.repository)])
   ];
+}
+
+const newVersion = () => h('p', { class: 'update' }, `${text.newVersion} ${update}. `,
+  h('a', { href: releasesPage(__REPO_URL__) }, text.download));
+
+async function checkForUpdate() {
+  const version = await latestVersion(__REPO_URL__);
+  update = isNewer(version, __VERSION__) ? version : null;
+}
+
+function updateCheck() {
+  const status = h('div', { role: 'status' }, update && newVersion());
+  const check = async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    status.replaceChildren(text.checking);
+    try {
+      await checkForUpdate();
+      status.replaceChildren(update ? newVersion() : text.upToDate);
+    } catch {
+      status.replaceChildren(navigator.onLine ? text.checkFailed : text.offline);
+    }
+    button.disabled = false;
+  };
+  return [h('button', { type: 'button', class: 'small', onclick: check }, text.checkUpdate), status];
 }
 
 const checkbox = (label, checked, onchange) => h('label', { class: 'check' },
@@ -557,6 +638,8 @@ function render() {
   const [page = '', habitId, entryId] = location.hash.slice(2).split('/');
   const screens = { setup, checkin, history, summary, day: dayOverview };
   if (page !== 'schedule') peek = false;
+  const fromHistory = (page === 'history' || (page === 'checkin' && entryId)) && historyView?.habitId === habitId;
+  if (!fromHistory) historyView = null;
   const plain = { settings, log: reminderLog, export: exportScreen, import: importScreen };
   const screen = plain[page] ? plain[page] : page === 'schedule' && peek ? schedule : screens[page] && (habitById(habitId) || (page === 'setup' && habitId === 'new' && data.habits.length < MAX_HABITS)) ? () => screens[page](habitId, entryId) : home;
   root.replaceChildren(...screen().flat(2).filter(Boolean));
@@ -580,5 +663,11 @@ async function start() {
   // top up the plan and re-arm on every start and return to the app
   App.addListener('resume', remind).catch(() => {});
   remind();
+  // quiet at launch: offline or unreachable is not worth a message
+  if (__REPO_URL__) {
+    checkForUpdate().then(() => {
+      if (update && (!location.hash || location.hash === '#/')) render();
+    }).catch(() => {});
+  }
 }
 start().catch((e) => { root.textContent = `${text.failed}: ${e.message}`; });

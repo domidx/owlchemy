@@ -211,5 +211,14 @@
   "of": "of",
   "noAnswers": "No answers in this period yet.",
   "noPicks": "Nothing picked in this period yet.",
-  "together": "Shows what tends to go together, not what causes what."
+  "together": "Shows what tends to go together, not what causes what.",
+  "collapseAll": "Collapse all days",
+  "expandAll": "Expand all days",
+  "checkUpdate": "Check for update",
+  "checking": "Checking…",
+  "upToDate": "You're up-to-date.",
+  "newVersion": "There is a new version",
+  "download": "Get it from GitHub",
+  "offline": "No internet connection, try later.",
+  "checkFailed": "Could not reach GitHub releases, try later."
 }

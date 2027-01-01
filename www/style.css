@@ -44,7 +44,14 @@ input[type=file]{padding:8px}
 table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:13px}
 th,td{padding:9px 6px;text-align:left;vertical-align:top;border-top:1px solid var(--soft)}
 td a{color:var(--accent);display:inline-block;padding-bottom:6px}
-tr.day th{background:var(--soft)}
+tr.day th{background:var(--soft);border-top:3px solid var(--card)}
+tr.day button{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;border:0;background:none;color:inherit;font:600 13px sans-serif;text-align:left;padding:0}
+.sign{width:14px;flex:none;font-size:18px;text-align:center;color:var(--accent)}
+.date{flex:1}
+.counts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 12px;font-weight:400;text-align:right}
+.counts.stacked{flex-direction:column;align-items:flex-end}
+.counts b{font-size:14px}
+.update a{color:var(--accent);font-weight:600}
 td em{display:block}
 textarea.log{font:12px/1.7 monospace;white-space:pre;overflow:auto}
 td.del{padding:2px 0;width:38px}td.del .icon{width:38px;height:36px;color:var(--muted)}td.del svg{width:18px;height:18px}
